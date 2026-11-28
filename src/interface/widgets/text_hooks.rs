@@ -356,8 +356,15 @@ impl Hooks {
         let text_body = editor.text_body();
         let cursor = text_body.get_cursor(position);
 
-        if !matches!(cursor, TextCursor::Position(..)) {
-            return Default::default();
+        match cursor {
+            TextCursor::Position(..) => (),
+            TextCursor::Empty => {
+                text_body.set_cursor(TextCursor::Empty);
+                text_body.clear_selection();
+                self.reset_cursor_blink();
+                return Default::default();
+            },
+            TextCursor::None => return Default::default(),
         }
 
         match consecutive_presses {
