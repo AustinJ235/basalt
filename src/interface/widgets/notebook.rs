@@ -448,18 +448,23 @@ where
 
                 let text_body = page.nav_item.text_body();
 
-                if let Err(_) = text_body.style_modify(|style| *style = nav_item_style) {
+                if text_body
+                    .style_modify(|style| *style = nav_item_style)
+                    .is_err()
+                {
                     unreachable!()
                 }
 
                 let overflow = text_body.overflow();
 
                 if overflow[0] > 0.0 {
-                    if let Err(_) = text_body.style_modify(|style| {
-                        style.width = style.width.offset_pixels(overflow[0]);
-                    }) {
-                        unreachable!()
-                    }
+                    assert!(
+                        text_body
+                            .style_modify(|style| {
+                                style.width = style.width.offset_pixels(overflow[0]);
+                            })
+                            .is_ok()
+                    );
                 }
 
                 // TODO: Use `finish_with_batch` when that is implemented.

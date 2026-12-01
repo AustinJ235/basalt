@@ -1538,7 +1538,7 @@ impl Worker {
                                             old_layout: vko::ImageLayout::TransferDstOptimal,
                                             new_layout: vko::ImageLayout::TransferDstOptimal,
                                             image,
-                                            subresource_range: image_subresource_range.clone(),
+                                            subresource_range: image_subresource_range,
                                             ..Default::default()
                                         }
                                     })
@@ -1555,7 +1555,7 @@ impl Worker {
                                     .into_iter()
                                     .map(|[x, y, w, h]| {
                                         vko::BufferImageCopy {
-                                            image_subresource: image_subresource_layers.clone(),
+                                            image_subresource: image_subresource_layers,
                                             buffer_row_length: w,
                                             buffer_image_height: h,
                                             image_offset: [x, y, 0],
@@ -1585,7 +1585,7 @@ impl Worker {
                                             old_layout: vko::ImageLayout::TransferDstOptimal,
                                             new_layout: vko::ImageLayout::TransferDstOptimal,
                                             image,
-                                            subresource_range: image_subresource_range.clone(),
+                                            subresource_range: image_subresource_range,
                                             ..Default::default()
                                         }
                                     })
@@ -1605,7 +1605,7 @@ impl Worker {
                                             buffer_offset,
                                             buffer_row_length: image_extent[0],
                                             buffer_image_height: image_extent[1],
-                                            image_subresource: image_subresource_layers.clone(),
+                                            image_subresource: image_subresource_layers,
                                             image_offset,
                                             image_extent,
                                             ..Default::default()
@@ -2250,16 +2250,13 @@ fn consolidate_buffer_copies(copies: &mut Vec<vko::BufferCopy>) {
 
     for copy in copies.split_off(0) {
         match copies.last_mut() {
-            Some(last_copy) => {
+            Some(last_copy)
                 if last_copy.src_offset + last_copy.size == copy.src_offset
-                    && last_copy.dst_offset + last_copy.size == copy.dst_offset
-                {
-                    last_copy.size += copy.size;
-                } else {
-                    copies.push(copy);
-                }
+                    && last_copy.dst_offset + last_copy.size == copy.dst_offset =>
+            {
+                last_copy.size += copy.size;
             },
-            None => {
+            _ => {
                 copies.push(copy);
             },
         }

@@ -340,8 +340,7 @@ impl Renderer {
             .map_err(VulkanoError::CreateFlight)?;
 
         let (render_event_send, render_event_recv) = flume::unbounded();
-        let context =
-            RendererContext::new(window.clone(), render_flt_id, resource_sharing.clone())?;
+        let context = RendererContext::new(window.clone(), render_flt_id, resource_sharing)?;
 
         let worker_join_handle = Some(Worker::spawn(worker::SpawnInfo {
             window,
@@ -454,19 +453,19 @@ impl Renderer {
     }
 
     fn consv_draw(&mut self) -> bool {
-        if self.conservative_draw.is_none() {
-            let current = self.context.window_ref().renderer_consv_draw();
+        if let Some(consv_draw) = self.conservative_draw {
+            return consv_draw;
+        }
 
-            if self.context.is_user_renderer() && current {
-                self.context.window_ref().set_renderer_consv_draw_nev(false);
-                self.conservative_draw = Some(false);
-                false
-            } else {
-                self.conservative_draw = Some(current);
-                current
-            }
+        let current = self.context.window_ref().renderer_consv_draw();
+
+        if self.context.is_user_renderer() && current {
+            self.context.window_ref().set_renderer_consv_draw_nev(false);
+            self.conservative_draw = Some(false);
+            false
         } else {
-            self.conservative_draw.unwrap()
+            self.conservative_draw = Some(current);
+            current
         }
     }
 

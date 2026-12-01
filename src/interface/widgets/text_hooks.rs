@@ -177,18 +177,14 @@ pub fn create(
 
     editor.on_press(MouseButton::Left, move |target, window_state, _| {
         match last_press_op {
-            Some(last_press) => {
-                if last_press.elapsed() <= Duration::from_millis(300) {
-                    consecutive_presses += 1;
+            Some(last_press) if last_press.elapsed() <= Duration::from_millis(300) => {
+                consecutive_presses += 1;
 
-                    if consecutive_presses > 3 {
-                        consecutive_presses = 1;
-                    }
-                } else {
+                if consecutive_presses > 3 {
                     consecutive_presses = 1;
                 }
             },
-            None => {
+            _ => {
                 consecutive_presses = 1;
             },
         }
@@ -1177,7 +1173,6 @@ impl Hooks {
             TextCursor::None | TextCursor::Empty => next,
             TextCursor::Position(cursor) => cursor,
         }
-        .into()
     }
 
     fn v_scroll(&self, amt: f32) {

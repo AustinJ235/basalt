@@ -1212,7 +1212,7 @@ fn right_symbol_verts(space_pct: f32, color: Color) -> Vec<BinVertex> {
 
 fn symbol_verts(color: Color, unit_points: &[[f32; 2]; 3]) -> Vec<BinVertex> {
     unit_points
-        .into_iter()
+        .iter()
         .map(|[x, y]| {
             BinVertex {
                 x: Percent(*x),

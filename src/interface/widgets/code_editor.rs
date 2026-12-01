@@ -245,7 +245,7 @@ where
                 });
 
                 code_editor.status_bar.style_modify(|style| {
-                    style.text_body.spans[0].text = format!("Cursor: None");
+                    style.text_body.spans[0].text = "Cursor: None".into();
                 });
             }
 

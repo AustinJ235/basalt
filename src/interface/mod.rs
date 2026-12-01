@@ -237,8 +237,8 @@ impl Interface {
         self.bins_state
             .read()
             .map
-            .iter()
-            .filter_map(|(_, b)| b.upgrade())
+            .values()
+            .filter_map(|b| b.upgrade())
             .collect()
     }
 

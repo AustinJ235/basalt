@@ -136,7 +136,7 @@ where
                             style
                                 .text_body
                                 .spans
-                                .get(0)
+                                .first()
                                 .map(|span| span.text.clone())
                                 .unwrap_or(String::new())
                         });

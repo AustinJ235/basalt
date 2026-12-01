@@ -312,7 +312,7 @@ impl TextEditor {
 
         Bin::style_update_batch([
             (&self.container, container_style),
-            (&self.frame.view_area_bin(), editor_style),
+            (self.frame.view_area_bin(), editor_style),
         ]);
     }
 }

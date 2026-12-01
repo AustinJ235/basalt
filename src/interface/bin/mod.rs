@@ -449,8 +449,8 @@ impl Bin {
         self.hrchy
             .read_recursive()
             .children
-            .iter()
-            .filter_map(|(_, child_wk)| child_wk.upgrade())
+            .values()
+            .filter_map(|child_wk| child_wk.upgrade())
             .collect()
     }
 
@@ -469,8 +469,8 @@ impl Bin {
                     .hrchy
                     .read_recursive()
                     .children
-                    .iter()
-                    .filter_map(|(_, child_wk)| child_wk.upgrade()),
+                    .values()
+                    .filter_map(|child_wk| child_wk.upgrade()),
             );
 
             i += 1;
@@ -494,8 +494,8 @@ impl Bin {
                     .hrchy
                     .read_recursive()
                     .children
-                    .iter()
-                    .filter_map(|(_, child_wk)| child_wk.upgrade()),
+                    .values()
+                    .filter_map(|child_wk| child_wk.upgrade()),
             );
 
             i += 1;
@@ -1188,7 +1188,7 @@ impl Bin {
 
         let style = match provided_style_op {
             Some(style) => style,
-            None => &*obtained_style_op.as_ref().unwrap(),
+            None => &**obtained_style_op.as_ref().unwrap(),
         };
 
         if style.position == Position::Floating {
@@ -1320,7 +1320,7 @@ impl Bin {
                 };
 
                 if sibling_float_w < self_float_w
-                    && let Some(info) = info_from_style(&*sibling_style)
+                    && let Some(info) = info_from_style(&sibling_style)
                 {
                     sibling_info.push((sibling_float_w, info));
                 }
@@ -2623,7 +2623,7 @@ impl Bin {
             content_z,
             opacity,
             &style.text_body,
-            &context,
+            context,
             &mut inner_vert_data,
         );
 

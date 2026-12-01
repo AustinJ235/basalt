@@ -171,15 +171,11 @@ impl LocalKeyState {
         let all_before = self.state.values().all(|state| *state);
 
         let check_again = match self.state.get_mut(&key) {
-            Some(current) => {
-                if *current != key_state {
-                    *current = key_state;
-                    true
-                } else {
-                    false
-                }
+            Some(current) if *current != key_state => {
+                *current = key_state;
+                true
             },
-            None => false,
+            _ => false,
         };
 
         if check_again {

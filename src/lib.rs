@@ -4,6 +4,7 @@
 #![allow(clippy::module_inception)]
 #![allow(clippy::doc_lazy_continuation)]
 #![allow(clippy::collapsible_else_if)]
+#![allow(clippy::needless_range_loop)]
 
 pub use vulkano;
 pub use vulkano_shaders;

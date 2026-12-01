@@ -143,8 +143,8 @@ impl User {
             .itf_color_id
             .take()
             .into_iter()
-            .chain(self.itf_color_ms_id.take().into_iter())
-            .chain(self.user_color_id.take().into_iter())
+            .chain(self.itf_color_ms_id.take())
+            .chain(self.user_color_id.take())
         {
             deferred_batch.destroy_image(image_id);
         }
@@ -820,7 +820,7 @@ impl RendererContext {
                         self.window.basalt_ref().device(),
                         self.image_capacity,
                         self.msaa,
-                        vko::Subpass::new(&specific.render_pass.as_ref().unwrap(), 0).unwrap(),
+                        vko::Subpass::new(specific.render_pass.as_ref().unwrap(), 0).unwrap(),
                     )?);
                 }
 
@@ -839,7 +839,7 @@ impl RendererContext {
                         for swapchain_image in swapchain_state.images().iter() {
                             framebuffers.push(
                                 vko::Framebuffer::new(
-                                    &specific.render_pass.as_ref().unwrap(),
+                                    specific.render_pass.as_ref().unwrap(),
                                     &vko::FramebufferCreateInfo {
                                         attachments: &[&vko::ImageView::new_default(
                                             swapchain_image,
@@ -905,7 +905,7 @@ impl RendererContext {
                         for swapchain_image in swapchain_state.images().iter() {
                             framebuffers.push(
                                 vko::Framebuffer::new(
-                                    &specific.render_pass.as_ref().unwrap(),
+                                    specific.render_pass.as_ref().unwrap(),
                                     &vko::FramebufferCreateInfo {
                                         attachments: &[
                                             &vko::ImageView::new_default(color_ms_state.image())
@@ -1112,7 +1112,7 @@ impl RendererContext {
                         self.window.basalt_ref().device(),
                         self.image_capacity,
                         self.msaa,
-                        vko::Subpass::new(&specific.render_pass.as_ref().unwrap(), 0).unwrap(),
+                        vko::Subpass::new(specific.render_pass.as_ref().unwrap(), 0).unwrap(),
                     )?);
                 }
 
@@ -1137,7 +1137,7 @@ impl RendererContext {
                     .map_err(VulkanoError::CreatePipelineLayout)?;
 
                     let subpass =
-                        vko::Subpass::new(&specific.render_pass.as_ref().unwrap(), 1).unwrap();
+                        vko::Subpass::new(specific.render_pass.as_ref().unwrap(), 1).unwrap();
 
                     specific.pipeline_final = Some(
                         vko::GraphicsPipeline::new(
@@ -1277,12 +1277,12 @@ impl RendererContext {
                         for swapchain_image in swapchain_state.images().iter() {
                             framebuffers.push(
                                 vko::Framebuffer::new(
-                                    &specific.render_pass.as_ref().unwrap(),
+                                    specific.render_pass.as_ref().unwrap(),
                                     &vko::FramebufferCreateInfo {
                                         attachments: &[
                                             &user_color_view,
                                             &itf_color_view,
-                                            &vko::ImageView::new_default(&swapchain_image)
+                                            &vko::ImageView::new_default(swapchain_image)
                                                 .map_err(VulkanoError::CreateImageView)?,
                                         ],
                                         ..Default::default()
@@ -1348,13 +1348,13 @@ impl RendererContext {
                         for swapchain_image in swapchain_state.images().iter() {
                             framebuffers.push(
                                 vko::Framebuffer::new(
-                                    &specific.render_pass.as_ref().unwrap(),
+                                    specific.render_pass.as_ref().unwrap(),
                                     &vko::FramebufferCreateInfo {
                                         attachments: &[
                                             &user_color_view,
                                             &itf_color_ms_view,
                                             &itf_color_view,
-                                            &vko::ImageView::new_default(&swapchain_image)
+                                            &vko::ImageView::new_default(swapchain_image)
                                                 .map_err(VulkanoError::CreateImageView)?,
                                         ],
                                         ..Default::default()

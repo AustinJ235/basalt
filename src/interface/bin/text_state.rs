@@ -317,10 +317,7 @@ impl TextState {
             return Some(([l + tlwh[1], r + tlwh[1], t + tlwh[0], b + tlwh[0]], 0));
         }
 
-        let layout = match self.layout_op.as_ref() {
-            Some(layout) => layout,
-            None => return None,
-        };
+        let layout = self.layout_op.as_ref()?;
 
         let cursor = match cursor {
             TextCursor::None | TextCursor::Empty => unreachable!(),
@@ -427,10 +424,7 @@ impl TextState {
             TextCursor::Position(cursor) => cursor,
         };
 
-        let layout = match self.layout_op.as_ref() {
-            Some(layout) => layout,
-            None => return None,
-        };
+        let layout = self.layout_op.as_ref()?;
 
         for line in layout.lines.iter() {
             if cursor > line.e_cursor {
@@ -505,7 +499,7 @@ impl TextState {
         // cursor is past the last line?, use end of last line
 
         let glyph_range = layout.lines.last().unwrap().glyphs.clone();
-        return Some([layout.lines.len() - 1, glyph_range.end - glyph_range.start]);
+        Some([layout.lines.len() - 1, glyph_range.end - glyph_range.start])
     }
 
     pub fn line_column_cursor(&self, line_i: usize, col_i: usize) -> TextCursor {

@@ -71,9 +71,8 @@ impl Container for Arc<Bin> {
             .unwrap()
             .new_bins(count)
             .into_iter()
-            .map(|child| {
+            .inspect(|child| {
                 self.add_child(child.clone());
-                child
             })
     }
 }
@@ -84,7 +83,7 @@ impl Container for Arc<Window> {
     }
 }
 
-impl<'a, T> Container for &'a T
+impl<T> Container for &T
 where
     T: Container,
 {

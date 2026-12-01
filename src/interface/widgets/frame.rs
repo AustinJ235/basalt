@@ -241,9 +241,17 @@ impl Frame {
 
         let mut view_area_style = BinStyle {
             pos_from_t: Pixels(0.0),
-            pos_from_b: hsb_show.then_some(Pixels(sb_offset)).unwrap_or(Pixels(0.0)),
+            pos_from_b: if hsb_show {
+                Pixels(sb_offset)
+            } else {
+                Pixels(0.0)
+            },
             pos_from_l: Pixels(0.0),
-            pos_from_r: vsb_show.then_some(Pixels(sb_offset)).unwrap_or(Pixels(0.0)),
+            pos_from_r: if vsb_show {
+                Pixels(sb_offset)
+            } else {
+                Pixels(0.0)
+            },
             // Reset other position styles in case the user modified them.
             position: Default::default(),
             width: Default::default(),
@@ -285,29 +293,41 @@ impl Frame {
         }
 
         let mut owned_batch_op = batch_op.is_none().then(StyleUpdateBatch::default);
-        let mut batch = batch_op.or(owned_batch_op.as_mut()).unwrap();
+        let batch = batch_op.or(owned_batch_op.as_mut()).unwrap();
 
         if force_update || sb_plcmt_update {
             self.v_scroll_b.update_placement_with_batch(
                 WidgetPlacement {
-                    visibility: vsb_show
-                        .then_some(Default::default())
-                        .unwrap_or(Visibility::Hide),
-                    pos_from_b: hsb_show.then_some(Pixels(sb_offset)).unwrap_or(Pixels(0.0)),
+                    visibility: if vsb_show {
+                        Default::default()
+                    } else {
+                        Visibility::Hide
+                    },
+                    pos_from_b: if hsb_show {
+                        Pixels(sb_offset)
+                    } else {
+                        Pixels(0.0)
+                    },
                     ..ScrollBar::default_placement(&self.theme, ScrollAxis::Y)
                 },
-                &mut batch,
+                batch,
             );
 
             self.h_scroll_b.update_placement_with_batch(
                 WidgetPlacement {
-                    visibility: hsb_show
-                        .then_some(Default::default())
-                        .unwrap_or(Visibility::Hide),
-                    pos_from_r: vsb_show.then_some(Pixels(sb_offset)).unwrap_or(Pixels(0.0)),
+                    visibility: if hsb_show {
+                        Default::default()
+                    } else {
+                        Visibility::Hide
+                    },
+                    pos_from_r: if vsb_show {
+                        Pixels(sb_offset)
+                    } else {
+                        Pixels(0.0)
+                    },
                     ..ScrollBar::default_placement(&self.theme, ScrollAxis::X)
                 },
-                &mut batch,
+                batch,
             );
         }
 

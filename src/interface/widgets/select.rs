@@ -366,17 +366,7 @@ where
         let select = state.select.borrow();
 
         if options.remove(&option_id).is_some() {
-            let clear_selection = match *select {
-                Some(select_id) => {
-                    if select_id == option_id {
-                        true
-                    } else {
-                        false
-                    }
-                },
-                None => false,
-            };
-
+            let clear_selection = matches!(*select, Some(select_id) if select_id == option_id);
             drop(select);
             drop(options);
 
@@ -497,10 +487,11 @@ where
 
         let index = match *select {
             Some(sel_id) => {
-                match options.keys().enumerate().find(|(_, id)| **id == sel_id) {
-                    Some(some) => Some(some.0),
-                    None => None,
-                }
+                options
+                    .keys()
+                    .enumerate()
+                    .find(|(_, id)| **id == sel_id)
+                    .map(|some| some.0)
             },
             None => None,
         };
@@ -554,9 +545,7 @@ where
     }
 
     fn popup_jump_to(&self, index: usize) {
-        let jump_index = index
-            .checked_sub(self.props.drop_down_items / 3)
-            .unwrap_or(0);
+        let jump_index = index.saturating_sub(self.props.drop_down_items / 3);
 
         let jump_to = jump_index as f32
             * (self.theme.base_size + self.theme.spacing + self.theme.border.unwrap_or(0.0));
@@ -568,7 +557,7 @@ where
         let state = self.state.lock();
 
         let index = match state.popup.borrow().select_i {
-            Some(select_i) => select_i.checked_sub(1).unwrap_or(0),
+            Some(select_i) => select_i.saturating_sub(1),
             None => 0,
         };
 
@@ -590,7 +579,7 @@ where
         let state = self.state.lock();
         let options = state.options.borrow();
         let mut popup = state.popup.borrow_mut();
-        index = index.min(options.len().checked_sub(1).unwrap_or(0));
+        index = index.min(options.len().saturating_sub(1));
 
         if popup.select_i.is_some() && index == popup.select_i.unwrap() {
             return;
@@ -627,7 +616,7 @@ where
 
         if !esc {
             let option_id_op = match state.popup.borrow().select_i {
-                Some(select_i) => state.options.borrow().keys().skip(select_i).next().copied(),
+                Some(select_i) => state.options.borrow().keys().nth(select_i).copied(),
                 None => None,
             };
 
@@ -736,7 +725,7 @@ where
             pos_from_r: Pixels(0.0),
             height: PctOffset(
                 100.0 * self.props.drop_down_items as f32,
-                border_size * self.props.drop_down_items.checked_sub(1).unwrap_or(0) as f32,
+                border_size * self.props.drop_down_items.saturating_sub(1) as f32,
             ),
             back_color: self.theme.colors.back2,
             ..Default::default()

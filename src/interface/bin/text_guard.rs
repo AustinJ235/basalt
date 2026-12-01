@@ -381,7 +381,7 @@ impl<'a> TextBodyGuard<'a> {
             TextCursor::None => return TextCursor::None,
             TextCursor::Empty => {
                 for span_i in 0..body.spans.len() {
-                    for (byte_i, c) in body.spans[span_i].text.char_indices() {
+                    if let Some((byte_i, c)) = body.spans[span_i].text.char_indices().next() {
                         return TextCursor::Position(PosTextCursor {
                             span: span_i,
                             byte_s: byte_i,
@@ -647,7 +647,7 @@ impl<'a> TextBodyGuard<'a> {
 
         let body = &mut self.style_mut().text_body;
         body.spans[span_i].text.insert_str(byte_i, string);
-        let (mut byte_s, c) = string.char_indices().rev().next().unwrap();
+        let (mut byte_s, c) = string.char_indices().next_back().unwrap();
         byte_s += byte_i;
         let byte_e = byte_s + c.len_utf8();
 
@@ -1199,7 +1199,7 @@ impl<'a> TextBodyGuard<'a> {
             TextCursor::Position(cursor) => cursor,
         };
 
-        let [byte_s, byte_e] = match body.spans[cursor.span].text.char_indices().rev().next() {
+        let [byte_s, byte_e] = match body.spans[cursor.span].text.char_indices().next_back() {
             Some((byte_s, c)) => [byte_s, byte_s + c.len_utf8()],
             None => {
                 // Note: is_cursor_valid ensures that byte_e <= byte_s, therefore; there should
@@ -1501,7 +1501,7 @@ impl<'a> TextBodyGuard<'a> {
             return TextCursor::None;
         }
 
-        match body.spans[span_i].text.char_indices().rev().next() {
+        match body.spans[span_i].text.char_indices().next_back() {
             Some((byte_i, c)) => {
                 PosTextCursor {
                     span: span_i,
@@ -2346,7 +2346,7 @@ impl Deref for StyleState<'_> {
             return modified;
         }
 
-        &**self.guard
+        &self.guard
     }
 }
 
@@ -2432,7 +2432,7 @@ fn word_ranges(body: &TextBody, ignore_whitespace: bool) -> Vec<WordRange> {
         let s_byte_s = word_offset - s_span_o;
         let s_byte_e = s_byte_s + word.chars().next().unwrap().len_utf8();
         let e_byte_e = (word_offset + word.len()) - e_span_o;
-        let e_byte_s = e_byte_e - word.chars().rev().next().unwrap().len_utf8();
+        let e_byte_s = e_byte_e - word.chars().next_back().unwrap().len_utf8();
 
         word_ranges.push(WordRange {
             start: PosTextCursor {
