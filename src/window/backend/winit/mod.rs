@@ -308,14 +308,7 @@ impl BackendWindowHandle for WntWindowHandle {
     fn set_minimized(&self, minimized: bool) -> Result<(), WindowError> {
         match self.ty {
             WindowType::Ios | WindowType::Android => Err(WindowError::NotSupported),
-            WindowType::Wayland => {
-                if !minimized {
-                    Err(WindowError::NotSupported)
-                } else {
-                    self.inner.set_minimized(true);
-                    Ok(())
-                }
-            },
+            WindowType::Wayland if !minimized => Err(WindowError::NotSupported),
             _ => {
                 self.inner.set_minimized(true);
                 Ok(())

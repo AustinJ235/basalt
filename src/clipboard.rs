@@ -102,10 +102,8 @@ impl Clipboard {
                 if let Ok(text) = os_clipboard.get_text() {
                     if let Some(stored_item) = state.stored_item.as_ref() {
                         if let Some(stored_os_hash) = stored_item.os_hash {
-                            let mut hasher =
-                                foldhash::quality::FixedState::with_seed(0).build_hasher();
-                            text.hash(&mut hasher);
-                            let os_hash = hasher.finish();
+                            let os_hash =
+                                foldhash::quality::FixedState::with_seed(0).hash_one(&text);
 
                             if os_hash == stored_os_hash {
                                 return Some(stored_item.inner.clone());

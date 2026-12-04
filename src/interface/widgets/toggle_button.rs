@@ -7,7 +7,7 @@ use parking_lot::ReentrantMutex;
 use crate::input::MouseButton;
 use crate::interface::UnitValue::Pixels;
 use crate::interface::widgets::builder::WidgetBuilder;
-use crate::interface::widgets::{Theme, WidgetContainer, WidgetPlacement};
+use crate::interface::widgets::{Container, Theme, WidgetPlacement};
 use crate::interface::{
     Bin, BinStyle, Position, TextAttrs, TextBody, TextHoriAlign, TextVertAlign, TextWrap,
 };
@@ -39,7 +39,7 @@ impl Properties {
 
 impl<'a, C> ToggleButtonBuilder<'a, C>
 where
-    C: WidgetContainer,
+    C: Container,
 {
     pub(crate) fn with_builder(mut builder: WidgetBuilder<'a, C>) -> Self {
         Self {
@@ -100,20 +100,7 @@ where
 
     /// Finish building the [`ToggleButton`].
     pub fn build(self) -> Arc<ToggleButton> {
-        let window = self
-            .widget
-            .container
-            .container_bin()
-            .window()
-            .expect("The widget container must have an associated window.");
-
-        let container = window.new_bin();
-
-        self.widget
-            .container
-            .container_bin()
-            .add_child(container.clone());
-
+        let container = self.widget.container.create_bin();
         let enabled = self.props.enabled;
 
         let toggle_button = Arc::new(ToggleButton {
@@ -129,83 +116,89 @@ where
         let cursor_inside = Arc::new(AtomicBool::new(false));
         let button_pressed = Arc::new(AtomicBool::new(false));
 
-        let cb_toggle_button = toggle_button.clone();
+        let toggle_button_wk = Arc::downgrade(&toggle_button);
         let cb_cursor_inside = cursor_inside.clone();
         let cb_button_pressed = button_pressed.clone();
 
         toggle_button.container.on_enter(move |_, _| {
+            let Some(toggle_button) = toggle_button_wk.upgrade() else {
+                return Default::default();
+            };
+
             cb_cursor_inside.store(true, atomic::Ordering::SeqCst);
 
-            if !cb_button_pressed.load(atomic::Ordering::SeqCst) && !cb_toggle_button.get() {
-                let mut style = cb_toggle_button.container.style_copy();
-                style.back_color = cb_toggle_button.theme.colors.accent1;
-                style.text_body.base_attrs.color = cb_toggle_button.theme.colors.text1b;
+            if !cb_button_pressed.load(atomic::Ordering::SeqCst) && !toggle_button.get() {
+                let mut style = toggle_button.container.style_copy();
+                style.back_color = toggle_button.theme.colors.accent1;
+                style.text_body.base_attrs.color = toggle_button.theme.colors.text1b;
 
-                cb_toggle_button
-                    .container
-                    .style_update(style)
-                    .expect_valid();
+                toggle_button.container.style_update(style).expect_valid();
             }
 
             Default::default()
         });
 
-        let cb_toggle_button = toggle_button.clone();
+        let toggle_button_wk = Arc::downgrade(&toggle_button);
         let cb_cursor_inside = cursor_inside.clone();
         let cb_button_pressed = button_pressed.clone();
 
         toggle_button.container.on_leave(move |_, _| {
+            let Some(toggle_button) = toggle_button_wk.upgrade() else {
+                return Default::default();
+            };
+
             cb_cursor_inside.store(false, atomic::Ordering::SeqCst);
 
-            if !cb_button_pressed.load(atomic::Ordering::SeqCst) && !cb_toggle_button.get() {
-                let mut style = cb_toggle_button.container.style_copy();
-                style.back_color = cb_toggle_button.theme.colors.back3;
-                style.text_body.base_attrs.color = cb_toggle_button.theme.colors.text1a;
-
-                cb_toggle_button
-                    .container
-                    .style_update(style)
-                    .expect_valid();
+            if !cb_button_pressed.load(atomic::Ordering::SeqCst) && !toggle_button.get() {
+                let mut style = toggle_button.container.style_copy();
+                style.back_color = toggle_button.theme.colors.back3;
+                style.text_body.base_attrs.color = toggle_button.theme.colors.text1a;
+                toggle_button.container.style_update(style).expect_valid();
             }
 
             Default::default()
         });
 
-        let cb_toggle_button = toggle_button.clone();
+        let toggle_button_wk = Arc::downgrade(&toggle_button);
         let cb_button_pressed = button_pressed.clone();
 
         toggle_button
             .container
             .on_press(MouseButton::Left, move |_, _, _| {
+                let Some(toggle_button) = toggle_button_wk.upgrade() else {
+                    return Default::default();
+                };
+
                 cb_button_pressed.store(true, atomic::Ordering::SeqCst);
-                cb_toggle_button.toggle();
+                toggle_button.toggle();
                 Default::default()
             });
 
-        let cb_toggle_button = toggle_button.clone();
+        let toggle_button_wk = Arc::downgrade(&toggle_button);
         let cb_cursor_inside = cursor_inside;
         let cb_button_pressed = button_pressed;
 
         toggle_button
             .container
             .on_release(MouseButton::Left, move |_, _, _| {
+                let Some(toggle_button) = toggle_button_wk.upgrade() else {
+                    return Default::default();
+                };
+
                 cb_button_pressed.store(false, atomic::Ordering::SeqCst);
 
-                if !cb_toggle_button.get() {
-                    let mut style = cb_toggle_button.container.style_copy();
+                if !toggle_button.get() {
+                    let mut style = toggle_button.container.style_copy();
 
                     if cb_cursor_inside.load(atomic::Ordering::SeqCst) {
-                        style.back_color = cb_toggle_button.theme.colors.accent1;
-                        style.text_body.base_attrs.color = cb_toggle_button.theme.colors.text1b;
+                        style.back_color = toggle_button.theme.colors.accent1;
+                        style.text_body.base_attrs.color = toggle_button.theme.colors.text1b;
                     } else {
-                        style.back_color = cb_toggle_button.theme.colors.back3;
-                        style.text_body.base_attrs.color = cb_toggle_button.theme.colors.text1a;
+                        style.back_color = toggle_button.theme.colors.back3;
+                        style.text_body.base_attrs.color = toggle_button.theme.colors.text1a;
                     }
 
-                    cb_toggle_button
-                        .container
-                        .style_update(style)
-                        .expect_valid();
+                    toggle_button.container.style_update(style).expect_valid();
                 }
 
                 Default::default()

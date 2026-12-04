@@ -9,7 +9,7 @@ use crate::input::{MouseButton, Qwerty};
 use crate::interface::UnitValue::{PctOfHeight, PctOffset, Pixels};
 use crate::interface::widgets::builder::WidgetBuilder;
 use crate::interface::widgets::scroll_bar::down_symbol_verts;
-use crate::interface::widgets::{ScrollBar, Theme, WidgetContainer, WidgetPlacement};
+use crate::interface::widgets::{Container, ScrollBar, Theme, WidgetPlacement};
 use crate::interface::{
     Bin, BinStyle, Position, TextAttrs, TextBody, TextHoriAlign, TextVertAlign, TextWrap,
     Visibility, ZIndex,
@@ -42,7 +42,7 @@ impl Properties {
 
 impl<'a, C, I> SelectBuilder<'a, C, I>
 where
-    C: WidgetContainer,
+    C: Container,
     I: Ord + Copy + Send + 'static,
 {
     pub(crate) fn with_builder(mut builder: WidgetBuilder<'a, C>) -> Self {
@@ -113,27 +113,12 @@ where
 
     /// Finish building the [`Select`].
     pub fn build(self) -> Arc<Select<I>> {
-        let window = self
-            .widget
-            .container
-            .container_bin()
-            .window()
-            .expect("The widget container must have an associated window.");
-
-        let mut new_bins = window.new_bins(4 + self.options.len()).into_iter();
-        let container = new_bins.next().unwrap();
-        let popup = new_bins.next().unwrap();
-        let arrow_down = new_bins.next().unwrap();
-        let option_list = new_bins.next().unwrap();
-
-        self.widget
-            .container
-            .container_bin()
-            .add_child(container.clone());
-
-        container.add_child(arrow_down.clone());
-        container.add_child(popup.clone());
-        popup.add_child(option_list.clone());
+        let container = self.widget.container.create_bin();
+        let mut bins = container.create_bins(2);
+        let popup = bins.next().unwrap();
+        let arrow_down = bins.next().unwrap();
+        let option_list = popup.create_bin();
+        drop(bins);
 
         let scroll_bar = popup
             .create_widget()
@@ -157,19 +142,21 @@ where
             None => None,
         };
 
+        let mut option_bins = option_list.create_bins(self.options.len());
+
         let options_state = RefCell::new(BTreeMap::from_iter(self.options.into_iter().map(
             |(id, label)| {
-                let bin = new_bins.next().unwrap();
-                option_list.add_child(bin.clone());
                 (
                     id,
                     OptionState {
                         label,
-                        bin,
+                        bin: option_bins.next().unwrap(),
                     },
                 )
             },
         )));
+
+        drop(option_bins);
 
         let select = Arc::new(Select {
             theme: self.widget.theme,
@@ -191,82 +178,108 @@ where
         });
 
         for target in [&select.container, &select.arrow_down] {
-            let cb_select = select.clone();
+            let select_wk = Arc::downgrade(&select);
 
             target.on_press(MouseButton::Left, move |_, _, _| {
-                cb_select.toggle_popup();
+                let Some(select) = select_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                select.toggle_popup();
                 Default::default()
             });
 
-            let cb_select = select.clone();
+            let select_wk = Arc::downgrade(&select);
 
             target.on_press(Qwerty::ArrowDown, move |_, _, _| {
-                cb_select.popup_select_next();
+                let Some(select) = select_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                select.popup_select_next();
                 Default::default()
             });
 
-            let cb_select = select.clone();
+            let select_wk = Arc::downgrade(&select);
 
             target.on_press(Qwerty::ArrowUp, move |_, _, _| {
-                cb_select.popup_select_prev();
+                let Some(select) = select_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                select.popup_select_prev();
                 Default::default()
             });
 
-            let cb_select = select.clone();
+            let select_wk = Arc::downgrade(&select);
 
             target.on_press(Qwerty::Enter, move |_, _, _| {
-                let state = cb_select.state.lock();
+                let Some(select) = select_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                let state = select.state.lock();
 
                 if state.popup.borrow().visible {
-                    cb_select.popup_finish(false);
+                    select.popup_finish(false);
                 } else {
-                    cb_select.show_popup();
+                    select.show_popup();
                 }
 
                 Default::default()
             });
 
-            let cb_select = select.clone();
+            let select_wk = Arc::downgrade(&select);
 
             target.on_press(Qwerty::Esc, move |_, _, _| {
-                let state = cb_select.state.lock();
+                let Some(select) = select_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                let state = select.state.lock();
 
                 if state.popup.borrow().visible {
-                    cb_select.popup_finish(true);
+                    select.popup_finish(true);
                 }
 
                 Default::default()
             });
         }
 
-        let cb_select = select.clone();
+        let select_wk = Arc::downgrade(&select);
         let mut currently_focused = false;
 
         select
             .container
-            .attach_input_hook(window.on_bin_focus_change(move |_, w_state, _| {
-                let now_focused = match w_state.focused_bin_id() {
-                    Some(bin_id) => {
-                        bin_id == cb_select.container.id()
-                            || bin_id == cb_select.popup.id()
-                            || bin_id == cb_select.arrow_down.id()
-                            || bin_id == cb_select.option_list.id()
-                            || cb_select.scroll_bar.has_bin_id(bin_id)
-                    },
-                    None => false,
-                };
+            .attach_input_hook(select.container.window().unwrap().on_bin_focus_change(
+                move |_, w_state, _| {
+                    let Some(select) = select_wk.upgrade() else {
+                        return Default::default();
+                    };
 
-                if currently_focused {
-                    if !now_focused {
-                        currently_focused = false;
-                        cb_select.hide_popup();
+                    let now_focused = match w_state.focused_bin_id() {
+                        Some(bin_id) => {
+                            bin_id == select.container.id()
+                                || bin_id == select.popup.id()
+                                || bin_id == select.arrow_down.id()
+                                || bin_id == select.option_list.id()
+                                || select.scroll_bar.has_bin_id(bin_id)
+                        },
+                        None => false,
+                    };
+
+                    if currently_focused {
+                        if !now_focused {
+                            currently_focused = false;
+                            select.hide_popup();
+                        }
+                    } else {
+                        currently_focused = now_focused;
                     }
-                } else {
-                    currently_focused = now_focused;
-                }
 
-                Default::default()
-            }));
+                    Default::default()
+                },
+            ));
 
         select
             .state
@@ -377,17 +390,7 @@ where
         let select = state.select.borrow();
 
         if options.remove(&option_id).is_some() {
-            let clear_selection = match *select {
-                Some(select_id) => {
-                    if select_id == option_id {
-                        true
-                    } else {
-                        false
-                    }
-                },
-                None => false,
-            };
-
+            let clear_selection = matches!(*select, Some(select_id) if select_id == option_id);
             drop(select);
             drop(options);
 
@@ -508,10 +511,11 @@ where
 
         let index = match *select {
             Some(sel_id) => {
-                match options.keys().enumerate().find(|(_, id)| **id == sel_id) {
-                    Some(some) => Some(some.0),
-                    None => None,
-                }
+                options
+                    .keys()
+                    .enumerate()
+                    .find(|(_, id)| **id == sel_id)
+                    .map(|some| some.0)
             },
             None => None,
         };
@@ -565,9 +569,7 @@ where
     }
 
     fn popup_jump_to(&self, index: usize) {
-        let jump_index = index
-            .checked_sub(self.props.drop_down_items / 3)
-            .unwrap_or(0);
+        let jump_index = index.saturating_sub(self.props.drop_down_items / 3);
 
         let jump_to = jump_index as f32
             * (self.theme.base_size + self.theme.spacing + self.theme.border.unwrap_or(0.0));
@@ -579,7 +581,7 @@ where
         let state = self.state.lock();
 
         let index = match state.popup.borrow().select_i {
-            Some(select_i) => select_i.checked_sub(1).unwrap_or(0),
+            Some(select_i) => select_i.saturating_sub(1),
             None => 0,
         };
 
@@ -601,7 +603,7 @@ where
         let state = self.state.lock();
         let options = state.options.borrow();
         let mut popup = state.popup.borrow_mut();
-        index = index.min(options.len().checked_sub(1).unwrap_or(0));
+        index = index.min(options.len().saturating_sub(1));
 
         if popup.select_i.is_some() && index == popup.select_i.unwrap() {
             return;
@@ -638,7 +640,7 @@ where
 
         if !esc {
             let option_id_op = match state.popup.borrow().select_i {
-                Some(select_i) => state.options.borrow().keys().skip(select_i).next().copied(),
+                Some(select_i) => state.options.borrow().keys().nth(select_i).copied(),
                 None => None,
             };
 
@@ -747,7 +749,7 @@ where
             pos_from_r: Pixels(0.0),
             height: PctOffset(
                 100.0 * self.props.drop_down_items as f32,
-                border_size * self.props.drop_down_items.checked_sub(1).unwrap_or(0) as f32,
+                border_size * self.props.drop_down_items.saturating_sub(1) as f32,
             ),
             back_color: self.theme.colors.back2,
             ..Default::default()

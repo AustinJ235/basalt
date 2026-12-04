@@ -8,7 +8,7 @@ use crate::input::{InputHookCtrl, Qwerty, WindowState};
 use crate::interface::UnitValue::{PctOfHeight, PctOfHeightOffset, Percent, Pixels};
 use crate::interface::widgets::builder::WidgetBuilder;
 use crate::interface::widgets::button::{BtnHookColors, button_hooks};
-use crate::interface::widgets::{Theme, WidgetContainer, WidgetPlacement, text_hooks};
+use crate::interface::widgets::{Container, Theme, WidgetPlacement, text_hooks};
 use crate::interface::{
     Bin, BinPostUpdate, BinStyle, BinVertex, Color, Position, TextAttrs, TextBody, TextHoriAlign,
     TextVertAlign, TextWrap, ZIndex,
@@ -58,7 +58,7 @@ impl Properties {
 
 impl<'a, C> SpinButtonBuilder<'a, C>
 where
-    C: WidgetContainer,
+    C: Container,
 {
     pub(crate) fn with_builder(mut builder: WidgetBuilder<'a, C>) -> Self {
         Self {
@@ -155,27 +155,12 @@ where
             return Err(SpinButtonError::SetValNotInRange);
         }
 
-        let window = self
-            .widget
-            .container
-            .container_bin()
-            .window()
-            .expect("The widget container must have an associated window.");
-
-        let mut new_bins = window.new_bins(4).into_iter();
-        let container = new_bins.next().unwrap();
-        let entry = new_bins.next().unwrap();
-        let sub_button = new_bins.next().unwrap();
-        let add_button = new_bins.next().unwrap();
-
-        self.widget
-            .container
-            .container_bin()
-            .add_child(container.clone());
-
-        container.add_child(entry.clone());
-        container.add_child(sub_button.clone());
-        container.add_child(add_button.clone());
+        let container = self.widget.container.create_bin();
+        let mut bins = container.create_bins(3);
+        let entry = bins.next().unwrap();
+        let sub_button = bins.next().unwrap();
+        let add_button = bins.next().unwrap();
+        drop(bins);
         let initial_val = self.props.val;
 
         let spin_button = Arc::new(SpinButton {
@@ -191,7 +176,7 @@ where
             }),
         });
 
-        let cb_spin_button = spin_button.clone();
+        let spin_button_wk = Arc::downgrade(&spin_button);
 
         button_hooks(
             &spin_button.sub_button,
@@ -205,12 +190,16 @@ where
                 ..Default::default()
             },
             move |w_state| {
-                let step = cb_spin_button.step_size(w_state);
-                cb_spin_button.decrement(step);
+                let Some(spin_button) = spin_button_wk.upgrade() else {
+                    return;
+                };
+
+                let step = spin_button.step_size(w_state);
+                spin_button.decrement(step);
             },
         );
 
-        let cb_spin_button = spin_button.clone();
+        let spin_button_wk = Arc::downgrade(&spin_button);
 
         button_hooks(
             &spin_button.add_button,
@@ -224,8 +213,12 @@ where
                 ..Default::default()
             },
             move |w_state| {
-                let step = cb_spin_button.step_size(w_state);
-                cb_spin_button.increment(step);
+                let Some(spin_button) = spin_button_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                let step = spin_button.step_size(w_state);
+                spin_button.increment(step);
             },
         );
 
@@ -251,11 +244,13 @@ where
                 }
             })),
             None,
+            None,
         );
 
         let spin_button_wk = Arc::downgrade(&spin_button);
 
-        window
+        spin_button
+            .entry
             .basalt_ref()
             .input_ref()
             .hook()
@@ -263,9 +258,8 @@ where
             .on_character()
             .weight(1)
             .call(move |_, _, c| {
-                let spin_button = match spin_button_wk.upgrade() {
-                    Some(some) => some,
-                    None => return InputHookCtrl::Remove,
+                let Some(spin_button) = spin_button_wk.upgrade() else {
+                    return Default::default();
                 };
 
                 let val = match c.0 {
@@ -296,12 +290,16 @@ where
             .finish()
             .unwrap();
 
-        let cb_spin_button = spin_button.clone();
+        let spin_button_wk = Arc::downgrade(&spin_button);
 
         spin_button.entry.on_focus(move |_, _| {
-            let border_size = cb_spin_button.theme.border.unwrap_or(1.0);
+            let Some(spin_button) = spin_button_wk.upgrade() else {
+                return Default::default();
+            };
 
-            cb_spin_button.entry.style_modify(|style| {
+            let border_size = spin_button.theme.border.unwrap_or(1.0);
+
+            spin_button.entry.style_modify(|style| {
                 style.border_size_t = Pixels(border_size);
                 style.border_size_b = Pixels(border_size);
                 style.border_size_l = Pixels(border_size);
@@ -311,17 +309,21 @@ where
             Default::default()
         });
 
-        let cb_spin_button = spin_button.clone();
+        let spin_button_wk = Arc::downgrade(&spin_button);
 
         spin_button.entry.on_focus_lost(move |_, _| {
-            cb_spin_button.entry.style_modify(|style| {
+            let Some(spin_button) = spin_button_wk.upgrade() else {
+                return Default::default();
+            };
+
+            spin_button.entry.style_modify(|style| {
                 style.border_size_t = Default::default();
                 style.border_size_b = Default::default();
                 style.border_size_l = Default::default();
                 style.border_size_r = Default::default();
                 style.scroll_x = 0.0;
                 style.text_body.spans =
-                    vec![format!("{}", *cb_spin_button.state.lock().val.borrow()).into()];
+                    vec![format!("{}", *spin_button.state.lock().val.borrow()).into()];
             });
 
             Default::default()
@@ -497,6 +499,8 @@ impl SpinButton {
                     font_weight: self.theme.font_weight,
                     ..Default::default()
                 },
+                cursor_color: self.theme.colors.cursor,
+                selection_color: self.theme.colors.selection,
                 ..Default::default()
             },
             ..Default::default()

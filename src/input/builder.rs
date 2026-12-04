@@ -475,31 +475,31 @@ impl<'a> InputEnterBuilder<'a> {
     /// - `NoMethod`: No method was added. See `call`.
     /// - `NoTarget`: No call to `bin()` or `window()` was made.
     pub fn finish(mut self) -> Result<InputHookID, InputError> {
-        if self.method.is_none() {
-            Err(InputError::NoMethod)
-        } else {
-            self.parent.hook = match self.ty {
-                EnterOrLeave::Enter => {
-                    Some(HookState::Enter {
-                        weight: self.weight,
-                        top: self.top,
-                        inside: false,
-                        pass: true,
-                        method: self.method.unwrap(),
-                    })
-                },
-                EnterOrLeave::Leave => {
-                    Some(HookState::Leave {
-                        weight: self.weight,
-                        top: self.top,
-                        inside: false,
-                        method: self.method.unwrap(),
-                    })
-                },
-            };
+        let Some(method) = self.method else {
+            return Err(InputError::NoMethod);
+        };
 
-            self.parent.submit()
-        }
+        self.parent.hook = match self.ty {
+            EnterOrLeave::Enter => {
+                Some(HookState::Enter {
+                    weight: self.weight,
+                    top: self.top,
+                    inside: false,
+                    pass: true,
+                    method,
+                })
+            },
+            EnterOrLeave::Leave => {
+                Some(HookState::Leave {
+                    weight: self.weight,
+                    top: self.top,
+                    inside: false,
+                    method,
+                })
+            },
+        };
+
+        self.parent.submit()
     }
 }
 
@@ -553,26 +553,26 @@ impl<'a> InputFocusBuilder<'a> {
     /// - `NoMethod`: No method was added. See `call`.
     /// - `NoTarget`: No call to `bin()` or `window()` was made.
     pub fn finish(mut self) -> Result<InputHookID, InputError> {
-        if self.method.is_none() {
-            Err(InputError::NoMethod)
-        } else {
-            self.parent.hook = match self.ty {
-                FocusOrFocusLost::Focus => {
-                    Some(HookState::Focus {
-                        weight: self.weight,
-                        method: self.method.unwrap(),
-                    })
-                },
-                FocusOrFocusLost::FocusLost => {
-                    Some(HookState::FocusLost {
-                        weight: self.weight,
-                        method: self.method.unwrap(),
-                    })
-                },
-            };
+        let Some(method) = self.method else {
+            return Err(InputError::NoMethod);
+        };
 
-            self.parent.submit()
-        }
+        self.parent.hook = match self.ty {
+            FocusOrFocusLost::Focus => {
+                Some(HookState::Focus {
+                    weight: self.weight,
+                    method,
+                })
+            },
+            FocusOrFocusLost::FocusLost => {
+                Some(HookState::FocusLost {
+                    weight: self.weight,
+                    method,
+                })
+            },
+        };
+
+        self.parent.submit()
     }
 }
 
@@ -623,20 +623,20 @@ impl<'a> InputBinFocusChangeBuilder<'a> {
     /// - `NoMethod`: No method was added. See `call`.
     /// - `NoTarget`: No call to `window()` was made.
     pub fn finish(mut self) -> Result<InputHookID, InputError> {
-        if self.method.is_none() {
-            Err(InputError::NoMethod)
-        } else {
-            if !matches!(self.parent.target, InputHookTarget::Window(..)) {
-                return Err(InputError::NoTarget);
-            }
+        let Some(method) = self.method else {
+            return Err(InputError::NoMethod);
+        };
 
-            self.parent.hook = Some(HookState::BinFocusChange {
-                weight: self.weight,
-                method: self.method.unwrap(),
-            });
-
-            self.parent.submit()
+        if !matches!(self.parent.target, InputHookTarget::Window(..)) {
+            return Err(InputError::NoTarget);
         }
+
+        self.parent.hook = Some(HookState::BinFocusChange {
+            weight: self.weight,
+            method,
+        });
+
+        self.parent.submit()
     }
 }
 
@@ -714,20 +714,20 @@ impl<'a> InputCursorBuilder<'a> {
     /// - `NoMethod`: No method was added. See `call`.
     /// - `NoTarget`: No call to `bin()` or `window()` was made.
     pub fn finish(mut self) -> Result<InputHookID, InputError> {
-        if self.method.is_none() {
-            Err(InputError::NoMethod)
-        } else {
-            self.parent.hook = Some(HookState::Cursor {
-                state: LocalCursorState::new(),
-                weight: self.weight,
-                top: self.top,
-                focus: self.focus,
-                inside: false,
-                method: self.method.unwrap(),
-            });
+        let Some(method) = self.method else {
+            return Err(InputError::NoMethod);
+        };
 
-            self.parent.submit()
-        }
+        self.parent.hook = Some(HookState::Cursor {
+            state: LocalCursorState::new(),
+            weight: self.weight,
+            top: self.top,
+            focus: self.focus,
+            inside: false,
+            method,
+        });
+
+        self.parent.submit()
     }
 }
 
@@ -776,16 +776,16 @@ impl<'a> InputCharacterBuilder<'a> {
     /// - `NoMethod`: No method was added. See `call`.
     /// - `NoTarget`: No call to `bin()` or `window()` was made.
     pub fn finish(mut self) -> Result<InputHookID, InputError> {
-        if self.method.is_none() {
-            Err(InputError::NoMethod)
-        } else {
-            self.parent.hook = Some(HookState::Character {
-                weight: self.weight,
-                method: self.method.unwrap(),
-            });
+        let Some(method) = self.method else {
+            return Err(InputError::NoMethod);
+        };
 
-            self.parent.submit()
-        }
+        self.parent.hook = Some(HookState::Character {
+            weight: self.weight,
+            method,
+        });
+
+        self.parent.submit()
     }
 }
 
@@ -887,20 +887,20 @@ impl<'a> InputScrollBuilder<'a> {
     /// - `NoMethod`: No method was added. See `call`.
     /// - `NoTarget`: No call to `bin()` or `window()` was made.
     pub fn finish(mut self) -> Result<InputHookID, InputError> {
-        if self.method.is_none() {
-            Err(InputError::NoMethod)
-        } else {
-            self.parent.hook = Some(HookState::Scroll {
-                weight: self.weight,
-                top: self.top,
-                focus: self.focus,
-                smooth: self.smooth,
-                upper_blocks: self.upper_blocks,
-                method: self.method.unwrap(),
-            });
+        let Some(method) = self.method else {
+            return Err(InputError::NoMethod);
+        };
 
-            self.parent.submit()
-        }
+        self.parent.hook = Some(HookState::Scroll {
+            weight: self.weight,
+            top: self.top,
+            focus: self.focus,
+            smooth: self.smooth,
+            upper_blocks: self.upper_blocks,
+            method,
+        });
+
+        self.parent.submit()
     }
 }
 
@@ -943,15 +943,15 @@ impl<'a> InputMotionBuilder<'a> {
     /// # Possible Errors
     /// - `NoMethod`: No method was added. See `call`.
     pub fn finish(mut self) -> Result<InputHookID, InputError> {
-        if self.method.is_none() {
-            Err(InputError::NoMethod)
-        } else {
-            self.parent.hook = Some(HookState::Motion {
-                weight: self.weight,
-                method: self.method.unwrap(),
-            });
+        let Some(method) = self.method else {
+            return Err(InputError::NoMethod);
+        };
 
-            self.parent.submit()
-        }
+        self.parent.hook = Some(HookState::Motion {
+            weight: self.weight,
+            method,
+        });
+
+        self.parent.submit()
     }
 }

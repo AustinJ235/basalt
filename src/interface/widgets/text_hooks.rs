@@ -68,6 +68,7 @@ pub fn create(
     theme: Theme,
     updated: Option<Arc<dyn Fn(Updated) + Send + Sync + 'static>>,
     scroll_v: Option<Arc<dyn Fn(f32) + Send + Sync + 'static>>,
+    char_filter: Option<Arc<dyn Fn(&TextBodyGuard, char) -> bool + Send + Sync + 'static>>,
 ) {
     let intvl_blink_id = if properties.display_cursor {
         let editor_wk = Arc::downgrade(&editor);
@@ -114,6 +115,7 @@ pub fn create(
         intvl_blink_id,
         updated,
         scroll_v,
+        char_filter,
     });
 
     if properties.display_cursor {
@@ -175,18 +177,14 @@ pub fn create(
 
     editor.on_press(MouseButton::Left, move |target, window_state, _| {
         match last_press_op {
-            Some(last_press) => {
-                if last_press.elapsed() <= Duration::from_millis(300) {
-                    consecutive_presses += 1;
+            Some(last_press) if last_press.elapsed() <= Duration::from_millis(300) => {
+                consecutive_presses += 1;
 
-                    if consecutive_presses > 3 {
-                        consecutive_presses = 1;
-                    }
-                } else {
+                if consecutive_presses > 3 {
                     consecutive_presses = 1;
                 }
             },
-            None => {
+            _ => {
                 consecutive_presses = 1;
             },
         }
@@ -317,6 +315,7 @@ struct Hooks {
     intvl_blink_id: Option<IntvlHookID>,
     updated: Option<Arc<dyn Fn(Updated) + Send + Sync + 'static>>,
     scroll_v: Option<Arc<dyn Fn(f32) + Send + Sync + 'static>>,
+    char_filter: Option<Arc<dyn Fn(&TextBodyGuard, char) -> bool + Send + Sync + 'static>>,
 }
 
 impl Hooks {
@@ -353,8 +352,15 @@ impl Hooks {
         let text_body = editor.text_body();
         let cursor = text_body.get_cursor(position);
 
-        if !matches!(cursor, TextCursor::Position(..)) {
-            return Default::default();
+        match cursor {
+            TextCursor::Position(..) => (),
+            TextCursor::Empty => {
+                text_body.set_cursor(TextCursor::Empty);
+                text_body.clear_selection();
+                self.reset_cursor_blink();
+                return Default::default();
+            },
+            TextCursor::None => return Default::default(),
         }
 
         match consecutive_presses {
@@ -1041,6 +1047,12 @@ impl Hooks {
                     return Default::default();
                 }
 
+                if let Some(char_filter) = self.char_filter.as_ref() {
+                    if !(*char_filter)(&text_body, c) {
+                        return Default::default();
+                    }
+                }
+
                 text_body.set_cursor(text_body.cursor_insert(text_body.cursor(), c));
             },
         }
@@ -1161,7 +1173,6 @@ impl Hooks {
             TextCursor::None | TextCursor::Empty => next,
             TextCursor::Position(cursor) => cursor,
         }
-        .into()
     }
 
     fn v_scroll(&self, amt: f32) {
