@@ -85,21 +85,27 @@ where
             }),
         });
 
-        let cb_progress_bar = progress_bar.clone();
+        let progress_bar_wk = Arc::downgrade(&progress_bar);
 
         progress_bar
             .container
             .on_press(MouseButton::Left, move |_, w_state, _| {
-                cb_progress_bar.proc_press(w_state.cursor_pos());
+                if let Some(progress_bar) = progress_bar_wk.upgrade() {
+                    progress_bar.proc_press(w_state.cursor_pos());
+                }
+
                 Default::default()
             });
 
-        let cb_progress_bar = progress_bar.clone();
+        let progress_bar_wk = Arc::downgrade(&progress_bar);
 
         progress_bar
             .fill
             .on_press(MouseButton::Left, move |_, w_state, _| {
-                cb_progress_bar.proc_press(w_state.cursor_pos());
+                if let Some(progress_bar) = progress_bar_wk.upgrade() {
+                    progress_bar.proc_press(w_state.cursor_pos());
+                }
+
                 Default::default()
             });
 

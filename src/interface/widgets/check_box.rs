@@ -90,19 +90,27 @@ where
             }),
         });
 
-        let cb_check_box = check_box.clone();
+        let check_box_wk = Arc::downgrade(&check_box);
 
         check_box
             .container
             .on_press(MouseButton::Left, move |_, _, _| {
-                cb_check_box.toggle_select();
+                let Some(check_box) = check_box_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                check_box.toggle_select();
                 Default::default()
             });
 
-        let cb_check_box = check_box.clone();
+        let check_box_wk = Arc::downgrade(&check_box);
 
         check_box.fill.on_press(MouseButton::Left, move |_, _, _| {
-            cb_check_box.toggle_select();
+            let Some(check_box) = check_box_wk.upgrade() else {
+                return Default::default();
+            };
+
+            check_box.toggle_select();
             Default::default()
         });
 

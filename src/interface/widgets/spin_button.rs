@@ -176,7 +176,7 @@ where
             }),
         });
 
-        let cb_spin_button = spin_button.clone();
+        let spin_button_wk = Arc::downgrade(&spin_button);
 
         button_hooks(
             &spin_button.sub_button,
@@ -190,12 +190,16 @@ where
                 ..Default::default()
             },
             move |w_state| {
-                let step = cb_spin_button.step_size(w_state);
-                cb_spin_button.decrement(step);
+                let Some(spin_button) = spin_button_wk.upgrade() else {
+                    return;
+                };
+
+                let step = spin_button.step_size(w_state);
+                spin_button.decrement(step);
             },
         );
 
-        let cb_spin_button = spin_button.clone();
+        let spin_button_wk = Arc::downgrade(&spin_button);
 
         button_hooks(
             &spin_button.add_button,
@@ -209,8 +213,12 @@ where
                 ..Default::default()
             },
             move |w_state| {
-                let step = cb_spin_button.step_size(w_state);
-                cb_spin_button.increment(step);
+                let Some(spin_button) = spin_button_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                let step = spin_button.step_size(w_state);
+                spin_button.increment(step);
             },
         );
 
@@ -250,9 +258,8 @@ where
             .on_character()
             .weight(1)
             .call(move |_, _, c| {
-                let spin_button = match spin_button_wk.upgrade() {
-                    Some(some) => some,
-                    None => return InputHookCtrl::Remove,
+                let Some(spin_button) = spin_button_wk.upgrade() else {
+                    return Default::default();
                 };
 
                 let val = match c.0 {
@@ -283,12 +290,16 @@ where
             .finish()
             .unwrap();
 
-        let cb_spin_button = spin_button.clone();
+        let spin_button_wk = Arc::downgrade(&spin_button);
 
         spin_button.entry.on_focus(move |_, _| {
-            let border_size = cb_spin_button.theme.border.unwrap_or(1.0);
+            let Some(spin_button) = spin_button_wk.upgrade() else {
+                return Default::default();
+            };
 
-            cb_spin_button.entry.style_modify(|style| {
+            let border_size = spin_button.theme.border.unwrap_or(1.0);
+
+            spin_button.entry.style_modify(|style| {
                 style.border_size_t = Pixels(border_size);
                 style.border_size_b = Pixels(border_size);
                 style.border_size_l = Pixels(border_size);
@@ -298,17 +309,21 @@ where
             Default::default()
         });
 
-        let cb_spin_button = spin_button.clone();
+        let spin_button_wk = Arc::downgrade(&spin_button);
 
         spin_button.entry.on_focus_lost(move |_, _| {
-            cb_spin_button.entry.style_modify(|style| {
+            let Some(spin_button) = spin_button_wk.upgrade() else {
+                return Default::default();
+            };
+
+            spin_button.entry.style_modify(|style| {
                 style.border_size_t = Default::default();
                 style.border_size_b = Default::default();
                 style.border_size_l = Default::default();
                 style.border_size_r = Default::default();
                 style.scroll_x = 0.0;
                 style.text_body.spans =
-                    vec![format!("{}", *cb_spin_button.state.lock().val.borrow()).into()];
+                    vec![format!("{}", *spin_button.state.lock().val.borrow()).into()];
             });
 
             Default::default()

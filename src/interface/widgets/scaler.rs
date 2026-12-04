@@ -229,11 +229,15 @@ where
             }),
         });
 
-        let cb_scaler = scaler.clone();
+        let scaler_wk = Arc::downgrade(&scaler);
 
         scaler.container.on_scroll(move |_, w_state, amt, _| {
-            let step = cb_scaler.step_size(w_state) * -amt;
-            cb_scaler.increment(step);
+            let Some(scaler) = scaler_wk.upgrade() else {
+                return Default::default();
+            };
+
+            let step = scaler.step_size(w_state) * -amt;
+            scaler.increment(step);
             Default::default()
         });
 
@@ -255,23 +259,25 @@ where
         });
 
         let window = scaler.container.window().unwrap();
-        let cb_scaler = scaler.clone();
+        let scaler_wk = Arc::downgrade(&scaler);
         let cb_knob_held = knob_held.clone();
 
         window_hook_ids.push(window.on_cursor(move |_, w_state, _| {
-            if cb_knob_held.load(atomic::Ordering::SeqCst) {
+            if cb_knob_held.load(atomic::Ordering::SeqCst)
+                && let Some(scaler) = scaler_wk.upgrade()
+            {
                 let [cursor_x, cursor_y] = w_state.cursor_pos();
-                let track_bpu = cb_scaler.track.post_update();
-                let knob_bpu = cb_scaler.knob.post_update();
+                let track_bpu = scaler.track.post_update();
+                let knob_bpu = scaler.knob.post_update();
 
-                match cb_scaler.props.orientation {
+                match scaler.props.orientation {
                     ScalerOrientation::Horizontal => {
                         let knob_width_1_2 = (knob_bpu.tri[0] - knob_bpu.tli[0]) / 2.0;
                         let cursor_x_min = track_bpu.tli[0] + knob_width_1_2;
                         let cursor_x_max = track_bpu.tri[0] - knob_width_1_2;
                         let pct =
                             ((cursor_x - cursor_x_min) / (cursor_x_max - cursor_x_min)) * 100.0;
-                        cb_scaler.set_pct(pct.clamp(0.0, 100.0));
+                        scaler.set_pct(pct.clamp(0.0, 100.0));
                     },
                     ScalerOrientation::Vertical => {
                         let knob_height_1_2 = (knob_bpu.bli[0] - knob_bpu.tli[0]) / 2.0;
@@ -279,7 +285,7 @@ where
                         let cursor_y_max = track_bpu.bli[1] - knob_height_1_2;
                         let pct = 100.0
                             - (((cursor_y - cursor_y_min) / (cursor_y_max - cursor_y_min)) * 100.0);
-                        cb_scaler.set_pct(pct.clamp(0.0, 100.0));
+                        scaler.set_pct(pct.clamp(0.0, 100.0));
                     },
                 }
             }
@@ -322,49 +328,57 @@ where
             });
         }
 
-        let cb_scaler = scaler.clone();
+        let scaler_wk = Arc::downgrade(&scaler);
         let cb_focused = focused.clone();
 
         window_hook_ids.push(window.on_press(Qwerty::ArrowUp, move |_, w_state, _| {
-            if cb_focused.load(atomic::Ordering::SeqCst) {
-                let step = cb_scaler.step_size(w_state);
-                cb_scaler.increment(step);
+            if cb_focused.load(atomic::Ordering::SeqCst)
+                && let Some(scaler) = scaler_wk.upgrade()
+            {
+                let step = scaler.step_size(w_state);
+                scaler.increment(step);
             }
 
             Default::default()
         }));
 
-        let cb_scaler = scaler.clone();
+        let scaler_wk = Arc::downgrade(&scaler);
         let cb_focused = focused.clone();
 
         window_hook_ids.push(window.on_press(Qwerty::ArrowRight, move |_, w_state, _| {
-            if cb_focused.load(atomic::Ordering::SeqCst) {
-                let step = cb_scaler.step_size(w_state);
-                cb_scaler.increment(step);
-            }
+            if cb_focused.load(atomic::Ordering::SeqCst)
+                && let Some(scaler) = scaler_wk.upgrade()
+            {
+                let step = scaler.step_size(w_state);
+                scaler.increment(step);
+            };
 
             Default::default()
         }));
 
-        let cb_scaler = scaler.clone();
+        let scaler_wk = Arc::downgrade(&scaler);
         let cb_focused = focused.clone();
 
         window_hook_ids.push(window.on_press(Qwerty::ArrowDown, move |_, w_state, _| {
-            if cb_focused.load(atomic::Ordering::SeqCst) {
-                let step = cb_scaler.step_size(w_state);
-                cb_scaler.decrement(step);
+            if cb_focused.load(atomic::Ordering::SeqCst)
+                && let Some(scaler) = scaler_wk.upgrade()
+            {
+                let step = scaler.step_size(w_state);
+                scaler.decrement(step);
             }
 
             Default::default()
         }));
 
-        let cb_scaler = scaler.clone();
+        let scaler_wk = Arc::downgrade(&scaler);
         let cb_focused = focused.clone();
 
         window_hook_ids.push(window.on_press(Qwerty::ArrowLeft, move |_, w_state, _| {
-            if cb_focused.load(atomic::Ordering::SeqCst) {
-                let step = cb_scaler.step_size(w_state);
-                cb_scaler.decrement(step);
+            if cb_focused.load(atomic::Ordering::SeqCst)
+                && let Some(scaler) = scaler_wk.upgrade()
+            {
+                let step = scaler.step_size(w_state);
+                scaler.decrement(step);
             }
 
             Default::default()

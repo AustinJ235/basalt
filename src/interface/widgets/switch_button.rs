@@ -87,21 +87,29 @@ where
             }),
         });
 
-        let cb_switch_button = switch_button.clone();
+        let switch_button_wk = Arc::downgrade(&switch_button);
 
         switch_button
             .container
             .on_press(MouseButton::Left, move |_, _, _| {
-                cb_switch_button.toggle();
+                let Some(switch_button) = switch_button_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                switch_button.toggle();
                 Default::default()
             });
 
-        let cb_switch_button = switch_button.clone();
+        let switch_button_wk = Arc::downgrade(&switch_button);
 
         switch_button
             .knob
             .on_press(MouseButton::Left, move |_, _, _| {
-                cb_switch_button.toggle();
+                let Some(switch_button) = switch_button_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                switch_button.toggle();
                 Default::default()
             });
 

@@ -178,68 +178,92 @@ where
         });
 
         for target in [&select.container, &select.arrow_down] {
-            let cb_select = select.clone();
+            let select_wk = Arc::downgrade(&select);
 
             target.on_press(MouseButton::Left, move |_, _, _| {
-                cb_select.toggle_popup();
+                let Some(select) = select_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                select.toggle_popup();
                 Default::default()
             });
 
-            let cb_select = select.clone();
+            let select_wk = Arc::downgrade(&select);
 
             target.on_press(Qwerty::ArrowDown, move |_, _, _| {
-                cb_select.popup_select_next();
+                let Some(select) = select_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                select.popup_select_next();
                 Default::default()
             });
 
-            let cb_select = select.clone();
+            let select_wk = Arc::downgrade(&select);
 
             target.on_press(Qwerty::ArrowUp, move |_, _, _| {
-                cb_select.popup_select_prev();
+                let Some(select) = select_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                select.popup_select_prev();
                 Default::default()
             });
 
-            let cb_select = select.clone();
+            let select_wk = Arc::downgrade(&select);
 
             target.on_press(Qwerty::Enter, move |_, _, _| {
-                let state = cb_select.state.lock();
+                let Some(select) = select_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                let state = select.state.lock();
 
                 if state.popup.borrow().visible {
-                    cb_select.popup_finish(false);
+                    select.popup_finish(false);
                 } else {
-                    cb_select.show_popup();
+                    select.show_popup();
                 }
 
                 Default::default()
             });
 
-            let cb_select = select.clone();
+            let select_wk = Arc::downgrade(&select);
 
             target.on_press(Qwerty::Esc, move |_, _, _| {
-                let state = cb_select.state.lock();
+                let Some(select) = select_wk.upgrade() else {
+                    return Default::default();
+                };
+
+                let state = select.state.lock();
 
                 if state.popup.borrow().visible {
-                    cb_select.popup_finish(true);
+                    select.popup_finish(true);
                 }
 
                 Default::default()
             });
         }
 
-        let cb_select = select.clone();
+        let select_wk = Arc::downgrade(&select);
         let mut currently_focused = false;
 
         select
             .container
             .attach_input_hook(select.container.window().unwrap().on_bin_focus_change(
                 move |_, w_state, _| {
+                    let Some(select) = select_wk.upgrade() else {
+                        return Default::default();
+                    };
+
                     let now_focused = match w_state.focused_bin_id() {
                         Some(bin_id) => {
-                            bin_id == cb_select.container.id()
-                                || bin_id == cb_select.popup.id()
-                                || bin_id == cb_select.arrow_down.id()
-                                || bin_id == cb_select.option_list.id()
-                                || cb_select.scroll_bar.has_bin_id(bin_id)
+                            bin_id == select.container.id()
+                                || bin_id == select.popup.id()
+                                || bin_id == select.arrow_down.id()
+                                || bin_id == select.option_list.id()
+                                || select.scroll_bar.has_bin_id(bin_id)
                         },
                         None => false,
                     };
@@ -247,7 +271,7 @@ where
                     if currently_focused {
                         if !now_focused {
                             currently_focused = false;
-                            cb_select.hide_popup();
+                            select.hide_popup();
                         }
                     } else {
                         currently_focused = now_focused;

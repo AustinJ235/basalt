@@ -130,12 +130,15 @@ where
             },
         }
 
-        let cb_radio_button = radio_button.clone();
+        let radio_button_wk = Arc::downgrade(&radio_button);
 
         radio_button
             .container
             .on_press(MouseButton::Left, move |_, _, _| {
-                cb_radio_button.select();
+                if let Some(radio_button) = radio_button_wk.upgrade() {
+                    radio_button.select();
+                }
+
                 Default::default()
             });
 

@@ -84,7 +84,7 @@ where
             }),
         });
 
-        let cb_button = button.clone();
+        let button_wk = Arc::downgrade(&button);
 
         button_hooks(
             &button.container,
@@ -98,10 +98,14 @@ where
                 ..Default::default()
             },
             move |_| {
-                let state = cb_button.state.lock();
+                let Some(button) = button_wk.upgrade() else {
+                    return;
+                };
+
+                let state = button.state.lock();
 
                 for on_press in state.on_press.borrow_mut().iter_mut() {
-                    on_press(&cb_button);
+                    on_press(&button);
                 }
             },
         );
